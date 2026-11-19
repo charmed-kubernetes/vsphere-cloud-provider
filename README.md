@@ -10,7 +10,8 @@ This subordinate charm manages the cloud-provider and vsphere-csi-driver compone
 
 ### Component compatibility
 
-The defaults target Charmed Kubernetes 1.36: CPI `v1.36` (the upstream release
+The bundled fallback releases (used when `provider-release` and `storage-release`
+are unset; neither option has a config default) target Charmed Kubernetes 1.36: CPI `v1.36` (the upstream release
 directory, containing image `v1.36.0`) and CSI `v3.8.0`. CPI compatibility is
 [guaranteed only for the matching Kubernetes minor](https://github.com/kubernetes/cloud-provider-vsphere/blob/v1.36.0/README.md#compatibility-with-kubernetes).
 CSI `v3.8.0` [supports Kubernetes 1.34 through 1.36](https://github.com/kubernetes-sigs/vsphere-csi-driver/releases/tag/v3.8.0).
@@ -29,10 +30,11 @@ hardware version alone is not sufficient compatibility evidence.
 For upgrades, follow the [vendor CSI upgrade guidance](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/container-storage-plugin/3-0/getting-started-with-vmware-vsphere-container-storage-plug-in-3-0/vsphere-container-storage-plug-in-deployment/upgrading-vsphere-container-storage-plug-in.html),
 including required vSphere privileges and topology/storage-class considerations.
 Pin both `provider-release` and `storage-release` before upgrading the charm on
-an older Kubernetes cluster; otherwise the new defaults take effect. Move the
+an older Kubernetes cluster; otherwise the new bundled fallback releases may be applied when the charm
+upgrade reconciles resources. Move the
 component pins in step with a supported Kubernetes upgrade, and validate both
 existing-volume I/O and new-volume provisioning. Kubernetes 1.33 and older are
-outside the new CSI default's supported range, so do not adopt that default
+outside the new CSI fallback's supported range, so do not adopt that release
 before reaching a supported Kubernetes version.
 
 ## Usage

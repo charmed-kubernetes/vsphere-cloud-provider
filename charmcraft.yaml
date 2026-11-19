@@ -73,7 +73,6 @@ config:
 
     provider-release:
       type: string
-      default: v1.36
       description: |
         Specify the version of cloud-provider as defined by the `releases`
         directory of https://github.com/kubernetes/cloud-provider-vsphere/
@@ -84,7 +83,7 @@ config:
         A list of supported versions is available through the action:
           juju run-action vsphere-cloud-provider/0 list-releases --wait
 
-        To reset to the CK 1.36 default use:
+        To reset to the bundled fallback release use:
           juju config vsphere-cloud-provider --reset provider-release
 
         The current release deployed is available by viewing
@@ -92,7 +91,6 @@ config:
 
     storage-release:
       type: string
-      default: v3.8.0
       description: |
         Specify the version of storage-provider as defined by the `release`
         tags of https://github.com/kubernetes-sigs/vsphere-csi-driver
@@ -103,7 +101,7 @@ config:
         A list of supported versions is available through the action:
           juju run-action vsphere-cloud-provider/0 list-releases --wait
 
-        To reset to the CK 1.36 default use:
+        To reset to the bundled fallback release use:
           juju config vsphere-cloud-provider --reset storage-release
 
         The current release deployed is available by viewing

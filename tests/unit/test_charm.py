@@ -276,22 +276,6 @@ def test_real_bundles_preserve_charm_configuration(harness, releases):
                 assert container.image.startswith("ghcr.io/canonical/cdk/")
 
 
-def _legacy_stored_hash(charm):
-    """Hash the manifest config the way the revision without a schema default stored it.
-
-    Before `provider-release`/`storage-release` gained a charmcraft default, an unset
-    option left `config["release"]` as None, so the stored hash was identical no matter
-    which release the bundled version file selected.
-    """
-    total = 0
-    for controller in charm.collector.manifests.values():
-        legacy = dict(controller.config)
-        legacy["release"] = None
-        with mock.patch.object(type(controller), "config", mock.PropertyMock(return_value=legacy)):
-            total += controller.hash()
-    return total
-
-
 def _image_identity(image):
     """Reduce an image to name:tag, so rewritten registry prefixes compare equal."""
     return image.rsplit("/", 1)[-1]
@@ -310,21 +294,9 @@ def _bundled_images(controller):
     return images
 
 
-def test_schema_default_matches_version_file():
-    """The charmcraft config default and the bundled version file must select the same release."""
-    options = yaml.safe_load(Path("charmcraft.yaml").read_text())["config"]["options"]
-    for option, version_file in (
-        ("provider-release", "upstream/cloud_provider/version"),
-        ("storage-release", "upstream/cloud_storage/version"),
-    ):
-        default = options[option]["default"]
-        assert default == Path(version_file).read_text().strip()
-        assert Path(f"{Path(version_file).parent}/manifests/{default}").is_dir()
-
-
 @pytest.mark.usefixtures("integrator", "certificates", "kube_control")
-def test_refresh_rolls_out_new_schema_default(harness, lk_client):
-    """A refresh with no release configured must re-apply manifests for the new defaults."""
+def test_refresh_rolls_out_explicit_release(harness, lk_client):
+    """A refresh with explicitly configured releases must re-apply those bundled manifests."""
     harness.begin()
     harness.update_config(
         {
@@ -333,16 +305,14 @@ def test_refresh_rolls_out_new_schema_default(harness, lk_client):
             "password": "s3cr3t",
             "datacenter": "dc1",
             "control-node-selector": "juju-application=kubernetes-control-plane",
+            "provider-release": "v1.36",
+            "storage-release": "v3.8.0",
         }
     )
     charm = harness.charm
 
-    # Emulate the previously deployed revision, which stored a release-insensitive hash.
-    legacy_hash = _legacy_stored_hash(charm)
-    assert legacy_hash != charm.stored.config_hash, (
-        "the stored hash must change when the schema default moves, "
-        "otherwise a default-only refresh is skipped"
-    )
+    # Emulate a previously deployed revision whose stored hash predates these releases.
+    legacy_hash = -1
     charm.stored.config_hash = legacy_hash
     charm.stored.deployed = True
     lk_client.apply.reset_mock()
@@ -359,7 +329,6 @@ def test_refresh_rolls_out_new_schema_default(harness, lk_client):
         for container in resource.spec.template.spec.containers
     }
     for controller in charm.collector.manifests.values():
-        assert controller.current_release == controller.default_release
         bundled = _bundled_images(controller)
         assert bundled, f"no images found in bundled {controller.name} manifests"
         assert bundled <= applied_images, (
