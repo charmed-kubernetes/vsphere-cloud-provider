@@ -27,7 +27,8 @@ jobs:
     strategy:
       max-parallel: 1
       matrix:
-        series: [jammy, noble]
+        # noble is excluded until Juju can import OVF templates on the CI vCenter (juju/juju#23813)
+        series: [jammy]
     steps:
       - name: Check out code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
