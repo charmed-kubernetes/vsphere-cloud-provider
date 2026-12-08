@@ -6,6 +6,10 @@ applications:
       register-with-taints: "node-role.kubernetes.io/control-plane:NoSchedule"
       labels: "node-role.kubernetes.io/control-plane="
       allow-privileged: 'true'  # csi daemonset requires allow-privileged
+      channel: 1.36/stable
+  kubernetes-worker:
+    options:
+      channel: 1.36/stable
   vsphere-integrator:
     charm: vsphere-integrator
     channel: edge
