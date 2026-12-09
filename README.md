@@ -8,6 +8,16 @@ This subordinate charm manages the cloud-provider and vsphere-csi-driver compone
 * vSphere infrastructure must support version 15+ VMs (tested on version 17)
    * See [vmware compatibility docs](https://docs.vmware.com/en/VMware-vSphere/6.7/com.vmware.vsphere.vm_admin.doc/GUID-789C3913-1053-4850-A0F0-E29C3D32B6DA.html)
 
+### Component compatibility
+
+When `provider-release` and `storage-release` are unset, the charm deploys CPI
+`v1.36` and CSI `v3.8.0`, targeting Charmed Kubernetes 1.36. CPI is
+[supported only on the matching Kubernetes minor](https://github.com/kubernetes/cloud-provider-vsphere/blob/v1.36.0/README.md#compatibility-with-kubernetes).
+CSI `v3.8.0` [supports Kubernetes 1.34 through 1.36](https://github.com/kubernetes-sigs/vsphere-csi-driver/releases/tag/v3.8.0)
+but is not yet listed in the
+[vendor compatibility matrix](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/container-storage-plugin/3-0/getting-started-with-vmware-vsphere-container-storage-plug-in-3-0/vsphere-container-storage-plug-in-concepts/compatibility-matrix-for-vsphere-container-storage-plug-in.html).
+Pin both options before upgrading the charm on an older Kubernetes cluster.
+
 ## Usage
 
 The charm requires vSphere credentials and connection information, which

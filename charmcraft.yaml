@@ -83,7 +83,7 @@ config:
         A list of supported versions is available through the action:
           juju run-action vsphere-cloud-provider/0 list-releases --wait
 
-        To reset by to the latest supported by the charm use:
+        To reset to the bundled fallback release use:
           juju config vsphere-cloud-provider --reset provider-release
 
         The current release deployed is available by viewing
@@ -101,7 +101,7 @@ config:
         A list of supported versions is available through the action:
           juju run-action vsphere-cloud-provider/0 list-releases --wait
 
-        To reset by to the latest supported by the charm use:
+        To reset to the bundled fallback release use:
           juju config vsphere-cloud-provider --reset storage-release
 
         The current release deployed is available by viewing

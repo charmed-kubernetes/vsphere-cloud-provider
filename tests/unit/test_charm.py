@@ -3,6 +3,7 @@
 #
 # Learn more about testing at: https://juju.is/docs/sdk/testing
 
+import base64
 import unittest.mock as mock
 from pathlib import Path
 
@@ -210,3 +211,66 @@ def test_install_or_upgrade_apierror(harness: Harness, lk_client, api_error_klas
     charm._install_or_upgrade(mock_event)
     mock_event.defer.assert_called_once()
     assert isinstance(charm.unit.status, WaitingStatus)
+
+
+@pytest.mark.parametrize(
+    "releases",
+    [
+        {},  # Exercise the effective defaults, not just explicit overrides.
+        {"provider-release": "v1.35", "storage-release": "v3.5.1"},
+        {"provider-release": "v1.36", "storage-release": "v3.6.5"},
+        {"provider-release": "v1.37", "storage-release": "v3.7.5"},
+    ],
+)
+@pytest.mark.usefixtures("integrator", "certificates", "kube_control")
+def test_real_bundles_preserve_charm_configuration(harness, releases):
+    """New upstream bundles must still accept credentials, scheduling and registry patches."""
+    harness.begin()
+    harness.update_config(
+        {
+            "server": "vsphere.local",
+            "username": "alice",
+            "password": "s3cr3t",
+            "datacenter": "dc1",
+            "control-node-selector": "juju-application=kubernetes-control-plane",
+            **releases,
+        }
+    )
+    resources = {
+        (wrapped.resource.kind, wrapped.resource.metadata.name): wrapped.resource
+        for manifests in harness.charm.collector.manifests.values()
+        for wrapped in manifests.resources
+    }
+    provider_secret = resources["Secret", "vsphere-cloud-secret"]
+    assert provider_secret.stringData == {
+        "vsphere.local.username": "alice",
+        "vsphere.local.password": "s3cr3t",
+    }
+    provider_config = yaml.safe_load(
+        resources["ConfigMap", "vsphere-cloud-config"].data["vsphere.conf"]
+    )
+    assert provider_config["vcenter"]["dc1"]["server"] == "vsphere.local"
+    storage_secret = resources["Secret", "vsphere-config-secret"]
+    secret_config = base64.b64decode(storage_secret.data["csi-vsphere.conf"]).decode()
+    assert '[VirtualCenter "vsphere.local"]' in secret_config
+    assert 'user = "alice"' in secret_config
+    assert 'password = "s3cr3t"' in secret_config
+    assert 'datacenters = "dc1"' in secret_config
+
+    for kind, name in (
+        ("DaemonSet", "vsphere-cloud-controller-manager"),
+        ("Deployment", "vsphere-csi-controller"),
+    ):
+        pod_spec = resources[kind, name].spec.template.spec
+        assert pod_spec.nodeSelector == {"juju-application": "kubernetes-control-plane"}
+        assert any(t.key == "node-role.kubernetes.io/control-plane" for t in pod_spec.tolerations)
+    assert resources["Deployment", "vsphere-csi-controller"].spec.replicas == 2
+    feature_states = resources["ConfigMap", "internal-feature-states.csi.vsphere.vmware.com"]
+    assert feature_states.data["csi-migration"] == "false"
+    storage_class = resources["StorageClass", "csi-vsphere-default"]
+    assert storage_class.parameters == {"storagepolicyname": "vSAN Default Storage Policy"}
+
+    for (kind, _), resource in resources.items():
+        if kind in ("DaemonSet", "Deployment"):
+            for container in resource.spec.template.spec.containers:
+                assert container.image.startswith("ghcr.io/canonical/cdk/")
